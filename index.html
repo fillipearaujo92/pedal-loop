@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pedal Looper com Configurações</title>
+    <style>
+        /* --- FONTES E ESTILOS GERAIS --- */        
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap'  );
+        @import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&display=swap'  );
+        
+        @font-face {
+            font-family: "Pedalz";
+            /* Garanta que o caminho para o arquivo de fonte esteja correto se você o estiver hospedando */
+            src: url('Distrito-caps.woff2');
+        }
+
+        :root {
+            --pedal-red: #ee0745;
+            --knob-blue: #2a3b4c;
+            --knob-marker: #f0c06d;
+            --text-dark: #4a3f35;
+            --display-bg: #212121;
+            --display-text: #eeeeee;
+            --switch-metal: #d0d0d0;
+            --popup-bg: #2c2c2c;
+            --popup-header: #3a3a3a;
+            --popup-text: #f0f0f0;
+            --popup-accent: #ee0745;
+        }
+
+        /* --- LAYOUT DA PÁGINA --- */
+        body {
+            /* Garanta que o caminho para a imagem de fundo esteja correto */
+            background: url('wood-background.jpg') center center;
+            background-color: #242424;
+            background-size: cover;
+            background-attachment: fixed;
+            font-family: 'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;         
+            color: var(--text-dark);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        /* --- BOTÃO DE CONFIGURAÇÃO --- */
+        .config-button {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 40px;
+            height: 40px;
+            background-color: rgba(0, 0, 0, 0.4);
+            border: 2px solid rgba(22, 22, 22, 0.2);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+        .config-button:hover {
+            background-color: rgba(0, 0, 0, 0.5);
+            transform: scale(1.1) rotate(45deg);
+        }
+        .config-button svg {
+            width: 24px;
+            height: 24px;
+            fill: #fff;
+        }
+
+        /* --- POPUP DE CONFIGURAÇÃO --- */
+        .popup-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(5px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        .popup-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+        .popup-content {
+            background-color: var(--popup-bg);
+            color: var(--popup-text);
+            padding: 0;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            transform: scale(0.95);
+            transition: transform 0.3s ease;
+        }
+        .popup-overlay.show .popup-content {
+            transform: scale(1);
+        }
+        .popup-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background-color: var(--popup-header);
+            border-top-left-radius: 10px;
+            border-top-right-radius: 10px;
+        }
+        .popup-header h2 {
+            margin: 0;
+            font-size: 1.2rem;
+            color: var(--popup-accent);
+        }
+        .close-popup {
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 2rem;
+            cursor: pointer;
+            line-height: 1;
+        }
+        .popup-body {
+            padding: 20px;
+        }
+        .config-section {
+            margin-bottom: 25px;
+        }
+        .config-section h3 {
+            margin-top: 0;
+            margin-bottom: 10px;
+            border-bottom: 1px solid var(--popup-header);
+            padding-bottom: 5px;
+            font-size: 1rem;
+        }
+        .config-section label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+            color: #ccc;
+        }
+        .config-section select {
+            width: 100%;
+            padding: 10px;
+            background-color: #333;
+            color: #fff;
+            border: 1px solid #555;
+            border-radius: 5px;
+        }
+
+        /* --- CORPO DO PEDAL --- */
+        .pedal {
+            width: 180px;
+            height: 400px;
+            background: linear-gradient(180deg, #e9032a, #870315);
+            border-radius: 15px;
+            padding: 25px 20px;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border: 1px solid #960c3c;
+        }
+        .pedal-header { text-align: center; margin-bottom: 25px; }
+        .pedal-brand { font-family: 'Pedalz', Arial, sans-serif; font-size: 1.3rem; letter-spacing: 4px; opacity: 0.8; color: #eeeeee; }
+        .pedal-type { font-size: 0.5rem; letter-spacing: 5px; opacity: 0.7; color: #eeeeee; }
+        .pedal-controls { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 15px; width: 100%; }
+        .knob-row { display: flex; justify-content: space-between; width: 88%; gap: 1px; }
+        .knob-container { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+        .knob { width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(145deg, #2d2d2d, #1b1b1c); box-shadow: 0 6px 12px rgba(0, 0, 0, 0.7), inset 0 2px 0 rgba(255, 255, 255, 0.2), inset 0 -2px 0 rgba(0, 0, 0, 0.4); position: relative; cursor: pointer; transition: all 0.3s ease; border: 2px solid #2a2a2a; }
+        .knob:hover { transform: scale(1.05); }
+        .knob-dot { content: ''; position: absolute; top: 15%; left: 50%; width: 3px; height: 25%; background-color: #f0f1f1; transform: translateX(-50%) rotate(var(--angle, 0deg)); transform-origin: bottom center; }
+        .knob-container label { font-size: 0.4rem; color: #eeeeee; text-transform: uppercase; letter-spacing: 0.4em; text-align: center; line-height: 1.2; }
+        .display { width: 80%; background-color: var(--display-bg); border-radius: 6px; padding: 10px; box-shadow: inset 0 2px 5px rgba(0,0,0,0.5); border: 2px solid #111; text-align: center; color: #cfcfcf; font-family: "Press Start 2P", system-ui; }
+        .display-time { font-size: 1.4rem; font-weight: 400; line-height: 1; letter-spacing: 3px; text-shadow: 0 0 5px rgba(46, 204, 113, 0.5); color: var(--display-text); }
+        .display-status { font-size: 0.3rem; text-transform: uppercase; letter-spacing: 2px; margin-top: 5px; opacity: 0.8; }
+        .legenda {color: #eeeeee; font-size: 0.45em; text-align: center; letter-spacing: 1px; line-height: 12px; border: 0.75px solid #eeeeee; border-radius: 5px; padding: 7px;}
+        .pedal-footer { width: 100%; position: absolute; bottom: 25px; display: flex; justify-content: center; align-items: center; }
+        .footswitch { width: 80%; height: 130px; background: linear-gradient(145deg, #272727, #121212); border-radius: 15px; cursor: pointer; box-shadow: 0 5px 10px rgba(0, 0, 0, 0.3), inset 0 2px 4px rgba(255, 255, 255, 0.1); border: 2px solid #161616; transition: all 0.1s ease; }
+        .footswitch:active { transform: translateY(2px); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3), inset 0 2px 4px rgba(0,0,0,0.2); }
+    </style>
+</head>
+<body>
+
+    <!-- Botão de Configuração -->
+    <div class="config-button" id="config-button">
+        <svg viewBox="0 0 24 24"><path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.25C8.66,5.49,8.13,5.81,7.63,6.19L5.24,5.23C5.02,5.16,4.77,5.23,4.65,5.45L2.73,8.77 c-0.11,0.2-0.06,0.47,0.12,0.61l2.03,1.58C4.82,11.36,4.8,11.68,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.44 c0.04,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.43-0.17,0.47-0.41l0.36-2.44c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0.01,0.59-0.22l1.92-3.32C21.37,13.35,21.32,13.08,21.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"></path></svg>
+    </div>
+
+    <!-- Popup de Configuração -->
+    <div class="popup-overlay" id="popup-overlay">
+        <div class="popup-content">
+            <div class="popup-header">
+                <h2>Configurações</h2>
+                <button class="close-popup" id="close-popup">&times;</button>
+            </div>
+            <div class="popup-body">
+                <div class="config-section">
+                    <h3>Dispositivos de Áudio</h3>
+                    <label for="audio-input-select">Dispositivo de Entrada</label>
+                    <select id="audio-input-select"></select>
+                    <label for="audio-output-select" style="margin-top: 15px;">Dispositivo de Saída</label>
+                    <select id="audio-output-select"></select>
+                </div>
+                <div class="config-section">
+                    <h3>Controle MIDI</h3>
+                    <label for="midi-select">Controlador MIDI</label>
+                    <select id="midi-select"></select>
+                </div>
+                <div class="config-section">
+                    <h3>Performance</h3>
+                    <label for="latency-select">Latência de Áudio</label>
+                    <select id="latency-select">
+                        <option value="interactive" selected>Baixa (interactive)</option>
+                        <option value="balanced">Balanceada (balanced)</option>
+                        <option value="playback">Estável (playback)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pedal -->
+    <div class="pedal">
+        <div class="pedal-header">
+            <div class="pedal-brand">PEDALZ</div>
+            <div class="pedal-type">PRO LOOPER</div>
+        </div>
+        <div class="pedal-controls">
+            <div class="knob-row">
+                <div class="knob-container">
+                    <div class="knob" id="input-knob"><div class="knob-dot"></div></div>
+                    <label>LEVEL  
+INPUT</label>
+                </div>
+                <div class="knob-container">
+                    <div class="knob" id="output-knob"><div class="knob-dot"></div></div>
+                    <label>LEVEL  
+LOOP</label>
+                </div>
+            </div>
+            <div class="display">
+                <div class="display-time" id="display-time">00:00</div>
+                <div class="display-status" id="display-status">STATUS: STOP</div>
+            </div>
+
+            <div class="legenda">
+                <label>
+                    1: REC | 2: PLAYING | 3: OVERDUB <br>
+                    TWO TAP: STOP | PRESS 2 SEC: CLEAR
+                </label>
+            </div>
+        </div>
+        <div class="pedal-footer">
+            <div class="footswitch" id="footswitch"></div>
+        </div>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // --- MAPEAMENTO DOS ELEMENTOS DO DOM ---
+    const footswitch = document.getElementById('footswitch');
+    const inputKnob = document.getElementById('input-knob');
+    const outputKnob = document.getElementById('output-knob');
+    const displayTime = document.getElementById('display-time');
+    const displayStatus = document.getElementById('display-status');
+    // Popup
+    const configButton = document.getElementById('config-button');
+    const popupOverlay = document.getElementById('popup-overlay');
+    const closePopupButton = document.getElementById('close-popup');
+    const audioInputSelect = document.getElementById('audio-input-select');
+    const audioOutputSelect = document.getElementById('audio-output-select');
+    const latencySelect = document.getElementById('latency-select');
+
+    // --- ESTADO DO LOOPER ---
+    const STATE = { STOP: 'STOP', RECORDING: 'RECORDING', PLAYING: 'PLAYING', OVERDUBBING: 'OVERDUBBING', PAUSED: 'PAUSED' };
+    let currentState = STATE.STOP;
+    let audioContext, mediaRecorder, loopChunks = [], overdubChunks = [], loopBuffer;
+    let mainSource, userStream;
+    let loopGain, monitorGainNode;
+    let loopDuration = 0, loopStartTime = 0;
+    let animationFrameId;
+
+    // --- FUNÇÃO AUXILIAR DE FORMATAÇÃO DE TEMPO ---
+    function formatTime(seconds) {
+        const mins = Math.floor(seconds / 60);
+        const secs = Math.floor(seconds % 60);
+        return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    // --- INICIALIZAÇÃO ---
+    function init() {
+        setupEventListeners();
+        initAudio();
+    }
+
+    async function initAudio(inputId = 'default', latencyHint = 'interactive') {
+        try {
+            if (audioContext) {
+                await audioContext.close();
+            }
+            if (userStream) {
+                userStream.getTracks().forEach(track => track.stop());
+            }
+
+            userStream = await navigator.mediaDevices.getUserMedia({ 
+                audio: { deviceId: inputId === 'default' ? undefined : { exact: inputId } } 
+            });
+            
+            audioContext = new (window.AudioContext || window.webkitAudioContext)({ latencyHint });
+            
+            loopGain = audioContext.createGain();
+            loopGain.connect(audioContext.destination);
+            monitorGainNode = audioContext.createGain();
+            const source = audioContext.createMediaStreamSource(userStream);
+            source.connect(monitorGainNode);
+            const recordingDestination = audioContext.createMediaStreamDestination();
+            monitorGainNode.connect(recordingDestination);
+            monitorGainNode.connect(audioContext.destination);
+            mediaRecorder = new MediaRecorder(recordingDestination.stream);
+            mediaRecorder.ondataavailable = e => {
+                if (e.data.size > 0) {
+                    if (currentState === STATE.RECORDING) loopChunks.push(e.data);
+                    else if (currentState === STATE.OVERDUBBING) overdubChunks.push(e.data);
+                }
+            };
+            
+            if (!document.getElementById('audio-input-select').options.length) {
+                populateDeviceLists();
+            }
+
+        } catch (err) {
+            console.error('Erro ao inicializar o áudio:', err);
+            alert('Não foi possível acessar seus dispositivos de áudio. Por favor, conceda a permissão.');
+        }
+    }
+
+    async function populateDeviceLists() {
+        try {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const audioInputs = devices.filter(device => device.kind === 'audioinput');
+            const audioOutputs = devices.filter(device => device.kind === 'audiooutput');
+
+            audioInputSelect.innerHTML = audioInputs.map(device => `<option value="${device.deviceId}">${device.label || `Input ${device.deviceId}`}</option>`).join('');
+            audioOutputSelect.innerHTML = audioOutputs.map(device => `<option value="${device.deviceId}">${device.label || `Output ${device.deviceId}`}</option>`).join('');
+        } catch (err) {
+            console.error("Erro ao listar dispositivos:", err);
+        }
+    }
+
+    // --- LÓGICA DO FOOTSWITCH ---
+    let clickTimeout = null, longPressTimeout = null, lastClickTime = 0;
+    function handleFootswitchPress(e) { e.preventDefault(); lastClickTime = Date.now(); longPressTimeout = setTimeout(handleLongPress, 2000); }
+    function handleFootswitchRelease(e) {
+        e.preventDefault(); clearTimeout(longPressTimeout);
+        if ((Date.now() - lastClickTime) < 2000) {
+            if (clickTimeout) { clearTimeout(clickTimeout); clickTimeout = null; handleDoubleClick(); } 
+            else { clickTimeout = setTimeout(() => { clickTimeout = null; handleSingleClick(); }, 250); }
+        }
+    }
+    function handleSingleClick() {
+        if (!audioContext) { alert("O áudio não foi inicializado. Permita o acesso ao microfone."); return; }
+        switch (currentState) {
+            case STATE.STOP: startRecording(); break;
+            case STATE.RECORDING: stopRecordingAndPlay(); break;
+            case STATE.PLAYING: startOverdubbing(); break;
+            case STATE.OVERDUBBING: stopOverdubbingAndPlay(); break;
+            case STATE.PAUSED: playLoop(loopBuffer); break;
+        }
+    }
+    function handleDoubleClick() {
+        if (currentState === STATE.PLAYING || currentState === STATE.OVERDUBBING) {
+            stopPlayback();
+        }
+    }
+    function handleLongPress() {
+        showClearAndReset();
+    }
+
+    // --- FUNÇÕES DE CONTROLE DO LOOP ---
+    function startRecording() {
+        if (mediaRecorder && mediaRecorder.state === 'inactive') {
+            clearLoop(true);
+            mediaRecorder.start();
+            loopStartTime = audioContext.currentTime;
+            currentState = STATE.RECORDING;
+            updateDisplay();
+        }
+    }
+    async function stopRecordingAndPlay() {
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+            loopDuration = audioContext.currentTime - loopStartTime;
+            mediaRecorder.onstop = async () => {
+                await createLoopFromChunks(loopChunks);
+                loopChunks = [];
+                mediaRecorder.onstop = null;
+            };
+            mediaRecorder.stop();
+        }
+    }
+    function startOverdubbing() {
+        if (mainSource && mediaRecorder.state === 'inactive') {
+            overdubChunks = [];
+            mediaRecorder.start();
+            currentState = STATE.OVERDUBBING;
+            updateDisplay();
+        }
+    }
+    function stopOverdubbingAndPlay() {
+        if (mediaRecorder.state === 'recording') {
+            mediaRecorder.onstop = async () => {
+                await flattenOverdub();
+                mediaRecorder.onstop = null;
+            };
+            mediaRecorder.stop();
+        }
+    }
+    function stopPlayback() {
+        if (mainSource) { mainSource.stop(); mainSource = null; }
+        currentState = STATE.PAUSED;
+        updateDisplay();
+    }
+    function clearLoop(silent = false) {
+        if (mainSource) { mainSource.stop(); mainSource = null; }
+        loopBuffer = null;
+        loopDuration = 0;
+        if (!silent) {
+            currentState = STATE.STOP;
+            updateDisplay();
+        }
+    }
+    function showClearAndReset() {
+        if (loopBuffer) {
+            displayStatus.textContent = "STATUS: CLEAR";
+            setTimeout(() => {
+                clearLoop();
+            }, 1500);
+        }
+    }
+
+    // --- PROCESSAMENTO DE ÁUDIO ---
+    async function createLoopFromChunks(chunks) {
+        if (chunks.length === 0) return;
+        const blob = new Blob(chunks, { type: 'audio/webm' });
+        loopBuffer = await audioContext.decodeAudioData(await blob.arrayBuffer());
+        playLoop(loopBuffer);
+    }
+    async function flattenOverdub() {
+        if (overdubChunks.length === 0 || !loopBuffer) {
+            currentState = STATE.PLAYING;
+            updateDisplay();
+            return;
+        };
+        const blob = new Blob(overdubChunks, { type: 'audio/webm' });
+        const overdubAudioBuffer = await audioContext.decodeAudioData(await blob.arrayBuffer());
+        const offlineCtx = new OfflineAudioContext(2, loopBuffer.length, audioContext.sampleRate);
+        const originalSource = offlineCtx.createBufferSource();
+        originalSource.buffer = loopBuffer;
+        const overdubSourceNode = offlineCtx.createBufferSource();
+        overdubSourceNode.buffer = overdubAudioBuffer;
+        originalSource.connect(offlineCtx.destination);
+        overdubSourceNode.connect(offlineCtx.destination);
+        originalSource.start();
+        overdubSourceNode.start();
+        loopBuffer = await offlineCtx.startRendering();
+        overdubChunks = [];
+        playLoop(loopBuffer);
+    }
+    function playLoop(buffer) {
+        if (mainSource) mainSource.stop();
+        mainSource = audioContext.createBufferSource();
+        mainSource.buffer = buffer;
+        mainSource.loop = true;
+        mainSource.connect(loopGain);
+        mainSource.start(0);
+        loopStartTime = audioContext.currentTime;
+        currentState = STATE.PLAYING;
+        updateDisplay();
+    }
+
+    // --- ATUALIZAÇÃO DO DISPLAY ---
+    function updateDisplay() {
+        cancelAnimationFrame(animationFrameId);
+        
+        if (currentState === STATE.PAUSED) {
+            displayStatus.textContent = "STATUS: STOP";
+            displayTime.textContent = formatTime(loopDuration);
+        } else {
+            displayStatus.textContent = `STATUS: ${currentState}`;
+        }
+
+        if (currentState === STATE.STOP) {
+            displayTime.textContent = "00:00";
+        } else if (currentState === STATE.RECORDING) {
+            animateRecordingTime();
+        } else if (currentState === STATE.PLAYING || currentState === STATE.OVERDUBBING) {
+            animatePlaybackTime();
+        }
+    }
+    function animateRecordingTime() {
+        if (currentState !== STATE.RECORDING) return;
+        const elapsed = audioContext.currentTime - loopStartTime;
+        displayTime.textContent = formatTime(elapsed);
+        animationFrameId = requestAnimationFrame(animateRecordingTime);
+    }
+    function animatePlaybackTime() {
+        if (currentState !== STATE.PLAYING && currentState !== STATE.OVERDUBBING) return;
+        const elapsed = (audioContext.currentTime - loopStartTime) % loopDuration;
+        displayTime.textContent = formatTime(elapsed);
+        animationFrameId = requestAnimationFrame(animatePlaybackTime);
+    }
+
+    // --- EVENT LISTENERS ---
+    function setupEventListeners() {
+        footswitch.addEventListener('mousedown', handleFootswitchPress);
+        footswitch.addEventListener('mouseup', handleFootswitchRelease);
+        
+        function setupKnob(knobElement, targetNode) {
+            knobElement.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                const knobDot = knobElement.querySelector('.knob-dot');
+                function handleDrag(e) {
+                    if (!audioContext) return;
+                    const rect = knobElement.getBoundingClientRect();
+                    const centerX = rect.left + rect.width / 2;
+                    const centerY = rect.top + rect.height / 2;
+                    let angle = Math.atan2(e.clientY - centerY, e.clientX - centerX) * (180 / Math.PI) + 90;
+                    if (angle < 0) angle += 360;
+                    let rotation = (angle + 180) % 360 - 180;
+                    rotation = Math.max(-135, Math.min(135, rotation));
+                    knobDot.style.transform = `translateX(-50%) rotate(${rotation}deg)`;
+                    const gainValue = (rotation + 135) / 270;
+                    if (targetNode) targetNode.gain.setTargetAtTime(gainValue, audioContext.currentTime, 0.01);
+                }
+                function stopDrag() { window.removeEventListener('mousemove', handleDrag); window.removeEventListener('mouseup', stopDrag); }
+                window.addEventListener('mousemove', handleDrag);
+                window.addEventListener('mouseup', stopDrag);
+            });
+        }
+        
+        setupKnob(inputKnob, monitorGainNode);
+        setupKnob(outputKnob, loopGain);
+
+        // Popup Listeners
+        configButton.addEventListener('click', () => popupOverlay.classList.add('show'));
+        closePopupButton.addEventListener('click', () => popupOverlay.classList.remove('show'));
+        popupOverlay.addEventListener('click', (e) => {
+            if (e.target === popupOverlay) {
+                popupOverlay.classList.remove('show');
+            }
+        });
+        audioInputSelect.addEventListener('change', (e) => initAudio(e.target.value, latencySelect.value));
+        latencySelect.addEventListener('change', (e) => initAudio(audioInputSelect.value, e.target.value));
+    }
+
+    init();
+});
+</script>
+
+</body>
+</html>
